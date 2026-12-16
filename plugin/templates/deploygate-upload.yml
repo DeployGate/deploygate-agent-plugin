@@ -1,17 +1,20 @@
 # DeployGate Upload Workflow
 # Uploads the app to DeployGate on push to the main branch.
 #
-# Required secrets:
-#   DEPLOYGATE_API_TOKEN  — Group API key from https://deploygate.com/organizations/{PROJECT}/settings/api_key
-#   DEPLOYGATE_OWNER_NAME — Your DeployGate project (organization) name
+# Placeholders (replace each before committing; never commit a real value):
+#   YOUR_DEPLOYGATE_API_TOKEN  — Group API key from https://deploygate.com/organizations/{PROJECT}/settings/api_key
+#   YOUR_DEPLOYGATE_OWNER_NAME — Your DeployGate project (organization) name
 #
-# For iOS, also required:
-#   BUILD_CERTIFICATE_BASE64     — .p12 certificate (base64 encoded)
-#   P12_PASSWORD                 — .p12 password
-#   KEYCHAIN_PASSWORD            — Arbitrary password for CI keychain
-#   ASC_KEY_ID                   — App Store Connect API Key ID
-#   ASC_ISSUER_ID                — App Store Connect Issuer ID
-#   ASC_KEY_BASE64               — App Store Connect API Key .p8 file (base64 encoded)
+# For iOS, also:
+#   YOUR_BUILD_CERTIFICATE_BASE64 — .p12 certificate (base64 encoded)
+#   YOUR_P12_PASSWORD             — .p12 password
+#   YOUR_KEYCHAIN_PASSWORD        — Arbitrary password for CI keychain
+#   YOUR_ASC_KEY_ID               — App Store Connect API Key ID
+#   YOUR_ASC_ISSUER_ID            — App Store Connect Issuer ID
+#   YOUR_ASC_KEY_BASE64           — App Store Connect API Key .p8 file (base64 encoded)
+#
+# Store each value as a repository secret (Settings → Secrets and variables →
+# Actions) and put a reference to that secret in place of its YOUR_… placeholder.
 #
 # Customize:
 #   - Replace the "Build" steps with your actual build commands
@@ -44,8 +47,8 @@ jobs:
       # - name: Upload to DeployGate
       #   uses: DeployGate/deploygate-upload-github-action@v1.1.1
       #   with:
-      #     api_token: ${{ secrets.DEPLOYGATE_API_TOKEN }}
-      #     owner_name: ${{ secrets.DEPLOYGATE_OWNER_NAME }}
+      #     api_token: YOUR_DEPLOYGATE_API_TOKEN
+      #     owner_name: YOUR_DEPLOYGATE_OWNER_NAME
       #     file_path: app/build/outputs/apk/debug/app-debug.apk
       #     message: "${{ github.ref_name }} (${{ github.sha }})"
       #     distribution_name: "Development"
@@ -54,25 +57,21 @@ jobs:
       # Requires macos-latest runner and code signing secrets
       #
       # - name: Install Apple certificate
-      #   env:
-      #     BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-      #     P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-      #     KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
       #   run: |
       #     CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
       #     KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
-      #     echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
-      #     security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     echo -n "YOUR_BUILD_CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
+      #     security create-keychain -p "YOUR_KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
       #     security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
-      #     security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
-      #     security import $CERTIFICATE_PATH -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
-      #     security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     security unlock-keychain -p "YOUR_KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     security import $CERTIFICATE_PATH -P "YOUR_P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+      #     security set-key-partition-list -S apple-tool:,apple: -k "YOUR_KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
       #     security list-keychain -d user -s $KEYCHAIN_PATH
       #
       # - name: Install App Store Connect API key
       #   run: |
       #     mkdir -p $RUNNER_TEMP/asc-key
-      #     echo -n "${{ secrets.ASC_KEY_BASE64 }}" | base64 --decode -o $RUNNER_TEMP/asc-key/AuthKey.p8
+      #     echo -n "YOUR_ASC_KEY_BASE64" | base64 --decode -o $RUNNER_TEMP/asc-key/AuthKey.p8
       #
       # - name: Build IPA
       #   run: |
@@ -80,8 +79,8 @@ jobs:
       #       -archivePath $RUNNER_TEMP/MyApp.xcarchive archive \
       #       -allowProvisioningUpdates \
       #       -authenticationKeyPath $RUNNER_TEMP/asc-key/AuthKey.p8 \
-      #       -authenticationKeyID ${{ secrets.ASC_KEY_ID }} \
-      #       -authenticationKeyIssuerID ${{ secrets.ASC_ISSUER_ID }} \
+      #       -authenticationKeyID YOUR_ASC_KEY_ID \
+      #       -authenticationKeyIssuerID YOUR_ASC_ISSUER_ID \
       #       DEVELOPMENT_TEAM=YOUR_TEAM_ID
       #     mkdir -p $RUNNER_TEMP/Payload
       #     cp -r $RUNNER_TEMP/MyApp.xcarchive/Products/Applications/MyApp.app $RUNNER_TEMP/Payload/
@@ -99,13 +98,13 @@ jobs:
       #   # so use curl to upload both IPA and simulator zip.
       #   run: |
       #     curl -s -X POST \
-      #       -H "Authorization: Bearer ${{ secrets.DEPLOYGATE_API_TOKEN }}" \
+      #       -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
       #       -F "file=@$RUNNER_TEMP/MyApp.ipa" \
       #       -F "ios_simulator_zip=@$RUNNER_TEMP/MyApp-simulator.zip" \
       #       -F "message=${{ github.ref_name }} (${{ github.sha }})" \
       #       -F "distribution_name=Development" \
       #       -F "release_note=${{ github.event.head_commit.message }}" \
-      #       "https://deploygate.com/api/users/${{ secrets.DEPLOYGATE_OWNER_NAME }}/apps"
+      #       "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps"
       #
       # - name: Clean up keychain
       #   if: always()
@@ -121,8 +120,8 @@ jobs:
       - name: Upload to DeployGate
         uses: DeployGate/deploygate-upload-github-action@v1.1.1
         with:
-          api_token: ${{ secrets.DEPLOYGATE_API_TOKEN }}
-          owner_name: ${{ secrets.DEPLOYGATE_OWNER_NAME }}
+          api_token: YOUR_DEPLOYGATE_API_TOKEN
+          owner_name: YOUR_DEPLOYGATE_OWNER_NAME
           # TODO: Update the file path to your built binary
           file_path: app/build/outputs/apk/debug/app-debug.apk
           message: "${{ github.ref_name }} (${{ github.sha }})"

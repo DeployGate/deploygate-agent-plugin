@@ -33,12 +33,9 @@ describe("templates/deploygate-upload.yml", () => {
     expect(raw).toContain("DeployGate/deploygate-upload-github-action");
   });
 
-  it("references DEPLOYGATE_API_TOKEN secret", () => {
-    expect(raw).toContain("secrets.DEPLOYGATE_API_TOKEN");
-  });
-
-  it("references DEPLOYGATE_OWNER_NAME secret", () => {
-    expect(raw).toContain("secrets.DEPLOYGATE_OWNER_NAME");
+  it("uses placeholders for the API token and owner name", () => {
+    expect(raw).toContain("api_token: YOUR_DEPLOYGATE_API_TOKEN");
+    expect(raw).toContain("owner_name: YOUR_DEPLOYGATE_OWNER_NAME");
   });
 });
 
@@ -78,9 +75,9 @@ describe("templates/deploygate-pr.yml", () => {
     expect(raw).toContain("/api/distributions/");
   });
 
-  it("references required secrets", () => {
-    expect(raw).toContain("secrets.DEPLOYGATE_API_TOKEN");
-    expect(raw).toContain("secrets.DEPLOYGATE_OWNER_NAME");
+  it("uses placeholders for the API token and owner name", () => {
+    expect(raw).toContain("Bearer YOUR_DEPLOYGATE_API_TOKEN");
+    expect(raw).toContain("/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps");
   });
 
   it("includes DeployGate upload action step", () => {
@@ -91,4 +88,31 @@ describe("templates/deploygate-pr.yml", () => {
     expect(raw).toContain("createDeployment");
     expect(raw).toContain("createDeploymentStatus");
   });
+});
+
+// The Claude plugin directory reads a secret or environment variable named in
+// a sample (for example a GitHub Actions secrets expression, or a shell
+// variable whose name ends in TOKEN) as a credential the plugin may take from
+// the user's machine, and stops the version. Samples use YOUR_… placeholders,
+// and the ci-setup skill substitutes the user's secret references.
+describe("CI samples use credential placeholders", () => {
+  const files = [
+    "plugin/templates/deploygate-upload.yml",
+    "plugin/templates/deploygate-pr.yml",
+    "plugin/skills/ci-setup/references/github-actions-upload.md",
+    "plugin/skills/ci-setup/references/github-actions-pr.md",
+    "plugin/skills/ci-setup/references/ios-code-signing.md",
+    "plugin/skills/ci-setup/references/bitrise.md",
+    "plugin/skills/ci-setup/references/external-ci.md",
+  ];
+
+  for (const file of files) {
+    it(`${file} has no secrets expressions or credential variable reads`, () => {
+      const raw = loadRaw(file);
+      expect(raw).not.toMatch(/\bsecrets\.[A-Z_]/);
+      expect(raw).not.toMatch(
+        /\$\{?[A-Z0-9_]*(TOKEN|PASSWORD|SECRET|KEY|KEY_ID|ISSUER_ID|BASE64|AUTHORIZATION)\b/,
+      );
+    });
+  }
 });

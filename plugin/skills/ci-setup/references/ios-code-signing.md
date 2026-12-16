@@ -6,14 +6,14 @@ Look for a `Matchfile` or `match` calls in `Fastfile` to decide between Method A
 
 fastlane match manages certificates and provisioning profiles centrally via a Git repository or Google Cloud Storage. Simplest approach for CI code signing.
 
-Required secrets:
-- `MATCH_PASSWORD`: encryption password for match
-- `MATCH_GIT_BASIC_AUTHORIZATION`: for Git repo access (base64-encoded `username:personal_access_token`)
-- `KEYCHAIN_PASSWORD`: temporary keychain password for CI (any string)
+Values to store as repository secrets (the snippets below use these `YOUR_…` placeholders; put a reference to each secret in place of its placeholder, and never commit a real value):
+- `YOUR_MATCH_PASSWORD`: encryption password for match
+- `YOUR_MATCH_GIT_BASIC_AUTHORIZATION`: for Git repo access (base64-encoded `username:personal_access_token`)
+- `YOUR_KEYCHAIN_PASSWORD`: temporary keychain password for CI (any string)
 
 ```bash
 # base64 encoding
-echo -n "github-username:ghp_xxxxxxxxxxxx" | base64 | pbcopy
+echo -n "YOUR_GITHUB_USERNAME:YOUR_PERSONAL_ACCESS_TOKEN" | base64 | pbcopy
 ```
 
 If match is not yet set up:
@@ -26,11 +26,10 @@ Usage in the CI workflow:
 ```yaml
 - name: Set up code signing with match
   env:
-    MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-    MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
-    KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+    MATCH_PASSWORD: YOUR_MATCH_PASSWORD
+    MATCH_GIT_BASIC_AUTHORIZATION: YOUR_MATCH_GIT_BASIC_AUTHORIZATION
   run: |
-    fastlane match development --readonly --keychain_name ci-keychain --keychain_password "$KEYCHAIN_PASSWORD"
+    fastlane match development --readonly --keychain_name ci-keychain --keychain_password "YOUR_KEYCHAIN_PASSWORD"
 
 - name: Build IPA
   run: fastlane gym --scheme "MyApp" --export_method "development"
@@ -38,15 +37,15 @@ Usage in the CI workflow:
 
 ## Method B: Manual certificate management (when not using fastlane)
 
-Required secrets for code signing:
-- `BUILD_CERTIFICATE_BASE64`: development certificate (.p12) base64-encoded
-- `P12_PASSWORD`: password for the .p12 file
-- `KEYCHAIN_PASSWORD`: temporary keychain password for CI (any string)
+Values to store as repository secrets for code signing (placeholders in the workflow template; put a reference to each secret in place of its placeholder):
+- `YOUR_BUILD_CERTIFICATE_BASE64`: development certificate (.p12) base64-encoded
+- `YOUR_P12_PASSWORD`: password for the .p12 file
+- `YOUR_KEYCHAIN_PASSWORD`: temporary keychain password for CI (any string)
 
-Required secrets for automatic provisioning profile retrieval (recommended):
-- `ASC_KEY_ID`: App Store Connect API Key ID
-- `ASC_ISSUER_ID`: App Store Connect Issuer ID
-- `ASC_KEY_BASE64`: App Store Connect API Key .p8 file base64-encoded
+Values to store as repository secrets for automatic provisioning profile retrieval (recommended):
+- `YOUR_ASC_KEY_ID`: App Store Connect API Key ID
+- `YOUR_ASC_ISSUER_ID`: App Store Connect Issuer ID
+- `YOUR_ASC_KEY_BASE64`: App Store Connect API Key .p8 file base64-encoded
 
 Create the App Store Connect API key at https://appstoreconnect.apple.com/access/integrations/api. Select "Developer" for Access.
 

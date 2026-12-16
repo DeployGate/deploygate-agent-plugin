@@ -7,9 +7,12 @@
 #   - Cleanup on PR close/merge
 #   - GitHub Deployment status for environment tracking
 #
-# Required secrets:
-#   DEPLOYGATE_API_TOKEN  — Group API key from https://deploygate.com/organizations/{PROJECT}/settings/api_key
-#   DEPLOYGATE_OWNER_NAME — Your DeployGate project (organization) name
+# Placeholders (replace each before committing; never commit a real value):
+#   YOUR_DEPLOYGATE_API_TOKEN  — Group API key from https://deploygate.com/organizations/{PROJECT}/settings/api_key
+#   YOUR_DEPLOYGATE_OWNER_NAME — Your DeployGate project (organization) name
+#
+# Store each value as a repository secret (Settings → Secrets and variables →
+# Actions) and put a reference to that secret in place of its YOUR_… placeholder.
 #
 # Customize:
 #   - Replace the "Build app" step with your actual build commands
@@ -66,8 +69,8 @@ jobs:
       #   id: upload
       #   uses: DeployGate/deploygate-upload-github-action@v1.1.1
       #   with:
-      #     api_token: ${{ secrets.DEPLOYGATE_API_TOKEN }}
-      #     owner_name: ${{ secrets.DEPLOYGATE_OWNER_NAME }}
+      #     api_token: YOUR_DEPLOYGATE_API_TOKEN
+      #     owner_name: YOUR_DEPLOYGATE_OWNER_NAME
       #     file_path: app/build/outputs/apk/debug/app-debug.apk
       #     distribution_key: ${{ steps.find-key.outputs.distribution_key }}
       #     distribution_name: "PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }}"
@@ -90,7 +93,7 @@ jobs:
         id: upload
         run: |
           ARGS=(-s -X POST \
-            -H "Authorization: Bearer ${{ secrets.DEPLOYGATE_API_TOKEN }}" \
+            -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
             -F "file=@${{ runner.temp }}/MyApp.ipa" \
             -F "message=PR #${{ github.event.pull_request.number }} (${{ github.sha }})" \
             -F "release_note=${{ github.event.pull_request.title }}")
@@ -100,21 +103,21 @@ jobs:
             ARGS+=(-F "ios_simulator_zip=@${{ runner.temp }}/MyApp-simulator.zip")
           fi
 
-          DIST_KEY="${{ steps.find-key.outputs.distribution_key }}"
-          if [ -n "$DIST_KEY" ]; then
-            ARGS+=(-F "distribution_key=$DIST_KEY")
+          EXISTING_DIST_ID="${{ steps.find-key.outputs.distribution_key }}"
+          if [ -n "$EXISTING_DIST_ID" ]; then
+            ARGS+=(-F "distribution_key=$EXISTING_DIST_ID")
           else
             ARGS+=(-F "distribution_name=PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }}")
           fi
 
           RESPONSE=$(curl "${ARGS[@]}" \
-            "https://deploygate.com/api/users/${{ secrets.DEPLOYGATE_OWNER_NAME }}/apps")
+            "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps")
 
-          ACCESS_KEY=$(echo "$RESPONSE" | jq -r '.results.distribution.access_key // empty')
-          if [ -z "$ACCESS_KEY" ]; then
-            ACCESS_KEY="$DIST_KEY"
+          DIST_ID=$(echo "$RESPONSE" | jq -r '.results.distribution.access_key // empty')
+          if [ -z "$DIST_ID" ]; then
+            DIST_ID="$EXISTING_DIST_ID"
           fi
-          echo "access_key=$ACCESS_KEY" >> $GITHUB_OUTPUT
+          echo "access_key=$DIST_ID" >> $GITHUB_OUTPUT
 
       - name: Create or update PR comment
         uses: actions/github-script@v7
@@ -170,7 +173,7 @@ jobs:
 
             // GET current distribution to check title and get required fields
             const getRes = await fetch(`https://deploygate.com/api/distributions/${accessKey}`, {
-              headers: { 'Authorization': 'Bearer ${{ secrets.DEPLOYGATE_API_TOKEN }}' },
+              headers: { 'Authorization': 'Bearer YOUR_DEPLOYGATE_API_TOKEN' },
             });
             const getData = await getRes.json();
             if (getData.error) {
@@ -193,7 +196,7 @@ jobs:
             const putRes = await fetch(`https://deploygate.com/api/distributions/${accessKey}`, {
               method: 'PUT',
               headers: {
-                'Authorization': 'Bearer ${{ secrets.DEPLOYGATE_API_TOKEN }}',
+                'Authorization': 'Bearer YOUR_DEPLOYGATE_API_TOKEN',
                 'Content-Type': 'application/x-www-form-urlencoded',
               },
               body: params.toString(),
@@ -263,7 +266,7 @@ jobs:
         if: steps.find-key.outputs.access_key != ''
         run: |
           response=$(curl -s -w "\n%{http_code}" -X DELETE \
-            -H "Authorization: Bearer ${{ secrets.DEPLOYGATE_API_TOKEN }}" \
+            -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
             "https://deploygate.com/api/distributions/${{ steps.find-key.outputs.access_key }}")
           http_code=$(echo "$response" | tail -1)
           body=$(echo "$response" | head -1)
