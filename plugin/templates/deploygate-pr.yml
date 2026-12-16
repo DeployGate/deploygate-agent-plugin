@@ -54,7 +54,7 @@ jobs:
             });
 
             for (const comment of comments.data) {
-              const match = comment.body?.match(/<!-- deploygate:access_key=(\S+) -->/);
+              const match = comment.body?.match(/<!-- deploygate:distribution_key=(\S+) -->/);
               if (match) {
                 core.setOutput('distribution_key', match[1]);
                 core.setOutput('comment_id', comment.id);
@@ -77,16 +77,16 @@ jobs:
       #     message: "PR #${{ github.event.pull_request.number }} (${{ github.sha }})"
       #     release_note: "${{ github.event.pull_request.title }}"
       #
-      # Then extract access_key:
-      # - name: Extract access key
+      # Then take the distribution key from the page URL:
+      # - name: Extract distribution key
       #   id: extract
       #   uses: actions/github-script@v7
       #   with:
       #     script: |
       #       const results = JSON.parse('${{ steps.upload.outputs.results }}');
-      #       const accessKey = results.distribution?.access_key
+      #       const distKey = results.distribution?.url?.split('/').pop()
       #         || '${{ steps.find-key.outputs.distribution_key }}';
-      #       core.setOutput('access_key', accessKey);
+      #       core.setOutput('distribution_key', distKey);
 
       # For iOS (or when uploading ios_simulator_zip), use curl:
       - name: Upload to DeployGate
@@ -113,20 +113,22 @@ jobs:
           RESPONSE=$(curl "${ARGS[@]}" \
             "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps")
 
-          DIST_ID=$(echo "$RESPONSE" | jq -r '.results.distribution.access_key // empty')
+          # The distribution page URL ends with its key: https://deploygate.com/distributions/{key}
+          DIST_URL=$(echo "$RESPONSE" | jq -r '.results.distribution.url // empty')
+          DIST_ID="${DIST_URL##*/}"
           if [ -z "$DIST_ID" ]; then
             DIST_ID="$EXISTING_DIST_ID"
           fi
-          echo "access_key=$DIST_ID" >> $GITHUB_OUTPUT
+          echo "distribution_key=$DIST_ID" >> $GITHUB_OUTPUT
 
       - name: Create or update PR comment
         uses: actions/github-script@v7
         with:
           script: |
-            const accessKey = '${{ steps.upload.outputs.access_key }}';
+            const distKey = '${{ steps.upload.outputs.distribution_key }}';
             const prNumber = context.issue.number;
             const prTitle = context.payload.pull_request.title;
-            const distUrl = `https://deploygate.com/distributions/${accessKey}`;
+            const distUrl = `https://deploygate.com/distributions/${distKey}`;
             const qrUrl = `https://deploygate.com/qr?size=178&data=${encodeURIComponent(distUrl)}`;
 
             const body = [
@@ -141,7 +143,7 @@ jobs:
               `📱 スマートフォンでQRコードを読み取るとアプリをインストールできます`,
               `🖥️ PCからはリンクをクリックしてInstant Deviceでプレビューできます`,
               ``,
-              `<!-- deploygate:access_key=${accessKey} -->`,
+              `<!-- deploygate:distribution_key=${distKey} -->`,
             ].join('\n');
 
             const commentId = '${{ steps.find-key.outputs.comment_id }}';
@@ -168,11 +170,11 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const accessKey = '${{ steps.upload.outputs.access_key }}';
+            const distKey = '${{ steps.upload.outputs.distribution_key }}';
             const expectedTitle = `PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }}`;
 
             // GET current distribution to check title and get required fields
-            const getRes = await fetch(`https://deploygate.com/api/distributions/${accessKey}`, {
+            const getRes = await fetch(`https://deploygate.com/api/distributions/${distKey}`, {
               headers: { 'Authorization': 'Bearer YOUR_DEPLOYGATE_API_TOKEN' },
             });
             const getData = await getRes.json();
@@ -193,7 +195,7 @@ jobs:
               active: String(dist.active ?? true),
               release_scope: dist.release_scope ?? 'unlisted',
             });
-            const putRes = await fetch(`https://deploygate.com/api/distributions/${accessKey}`, {
+            const putRes = await fetch(`https://deploygate.com/api/distributions/${distKey}`, {
               method: 'PUT',
               headers: {
                 'Authorization': 'Bearer YOUR_DEPLOYGATE_API_TOKEN',
@@ -212,8 +214,8 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const accessKey = '${{ steps.upload.outputs.access_key }}';
-            const distUrl = `https://deploygate.com/distributions/${accessKey}`;
+            const distKey = '${{ steps.upload.outputs.distribution_key }}';
+            const distUrl = `https://deploygate.com/distributions/${distKey}`;
 
             const deployment = await github.rest.repos.createDeployment({
               owner: context.repo.owner,
@@ -253,9 +255,9 @@ jobs:
             });
 
             for (const comment of comments.data) {
-              const match = comment.body?.match(/<!-- deploygate:access_key=(\S+) -->/);
+              const match = comment.body?.match(/<!-- deploygate:distribution_key=(\S+) -->/);
               if (match) {
-                core.setOutput('access_key', match[1]);
+                core.setOutput('distribution_key', match[1]);
                 core.info(`Found distribution key: ${match[1]}`);
                 return;
               }
@@ -263,11 +265,11 @@ jobs:
             core.warning('No distribution key found in PR comments');
 
       - name: Delete distribution page
-        if: steps.find-key.outputs.access_key != ''
+        if: steps.find-key.outputs.distribution_key != ''
         run: |
           response=$(curl -s -w "\n%{http_code}" -X DELETE \
             -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
-            "https://deploygate.com/api/distributions/${{ steps.find-key.outputs.access_key }}")
+            "https://deploygate.com/api/distributions/${{ steps.find-key.outputs.distribution_key }}")
           http_code=$(echo "$response" | tail -1)
           body=$(echo "$response" | head -1)
           echo "HTTP $http_code: $body"

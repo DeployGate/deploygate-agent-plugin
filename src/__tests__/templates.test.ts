@@ -66,8 +66,8 @@ describe("templates/deploygate-pr.yml", () => {
     expect(jobs.cleanup).toBeDefined();
   });
 
-  it("includes PR comment search logic for access_key metadata", () => {
-    expect(raw).toContain("<!-- deploygate:access_key=");
+  it("includes PR comment search logic for distribution_key metadata", () => {
+    expect(raw).toContain("<!-- deploygate:distribution_key=");
   });
 
   it("includes DELETE API call in cleanup job", () => {

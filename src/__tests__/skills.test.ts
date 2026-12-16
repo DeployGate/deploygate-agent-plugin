@@ -127,7 +127,7 @@ describe("skills/ci-setup", () => {
 
   it("contains inlined PR workflow template (in corpus)", () => {
     expect(corpus).toContain("name: DeployGate PR");
-    expect(corpus).toContain("deploygate:access_key=");
+    expect(corpus).toContain("deploygate:distribution_key=");
   });
 
   it("references directory provides progressive disclosure", () => {
