@@ -6,12 +6,14 @@ DeployGate does not ship first-party plugins for CircleCI or Codemagic, so use `
 
 ```bash
 curl -s -X POST \
-  -H "Authorization: Bearer $DEPLOYGATE_API_TOKEN" \
+  -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
   -F "file=@path/to/app.apk" \
   -F "message=$BRANCH_NAME ($COMMIT_SHA)" \
   -F "distribution_name=Development" \
-  "https://deploygate.com/api/users/$DEPLOYGATE_OWNER_NAME/apps"
+  "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps"
 ```
+
+`YOUR_DEPLOYGATE_API_TOKEN` and `YOUR_DEPLOYGATE_OWNER_NAME` are placeholders. In CI, store the real values as secret environment variables in the CI provider's settings and put a reference to each variable in place of its placeholder, in this snippet and in the examples below. Never put a real token in a file.
 
 For iOS uploads that include Instant Device support, add `-F "ios_simulator_zip=@path/to/MyApp-simulator.zip"`.
 
@@ -19,7 +21,7 @@ To update an existing distribution page instead of creating a new one, pass `dis
 
 ## CircleCI environment variables
 
-Add `DEPLOYGATE_API_TOKEN` and `DEPLOYGATE_OWNER_NAME` in Project Settings → Environment Variables, then reference them in `.circleci/config.yml`:
+Store the project API key and project name in Project Settings → Environment Variables, then in `.circleci/config.yml` put a reference to each variable (a `$` followed by its name) in place of `YOUR_DEPLOYGATE_API_TOKEN` and `YOUR_DEPLOYGATE_OWNER_NAME`:
 
 ```yaml
 jobs:
@@ -33,27 +35,27 @@ jobs:
           name: Upload to DeployGate
           command: |
             curl -s -X POST \
-              -H "Authorization: Bearer $DEPLOYGATE_API_TOKEN" \
+              -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
               -F "file=@app.apk" \
               -F "message=$CIRCLE_BRANCH ($CIRCLE_SHA1)" \
               -F "distribution_name=Development" \
-              "https://deploygate.com/api/users/$DEPLOYGATE_OWNER_NAME/apps"
+              "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps"
 ```
 
 ## Codemagic
 
-Add environment variables in the app settings. In `codemagic.yaml`:
+Store the project API key and project name as secure environment variables in the app settings, then in `codemagic.yaml` put a reference to each variable in place of its `YOUR_…` placeholder:
 
 ```yaml
 scripts:
   - name: Upload to DeployGate
     script: |
       curl -s -X POST \
-        -H "Authorization: Bearer $DEPLOYGATE_API_TOKEN" \
+        -H "Authorization: Bearer YOUR_DEPLOYGATE_API_TOKEN" \
         -F "file=@$CM_BUILD_OUTPUT_DIR/app.apk" \
         -F "message=$CM_BRANCH ($CM_COMMIT)" \
         -F "distribution_name=Development" \
-        "https://deploygate.com/api/users/$DEPLOYGATE_OWNER_NAME/apps"
+        "https://deploygate.com/api/users/YOUR_DEPLOYGATE_OWNER_NAME/apps"
 ```
 
 ## PR-style distribution from non-GitHub-Actions CI

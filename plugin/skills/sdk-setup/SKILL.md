@@ -131,11 +131,13 @@ For `build.gradle` (Groovy DSL — app-level):
 apply plugin: 'com.deploygate.gradle'
 ```
 
-Usage:
+Usage (`YOUR_DEPLOYGATE_API_TOKEN` is a placeholder for the project API key):
 ```bash
-export DEPLOYGATE_API_TOKEN=your-token
+export DEPLOYGATE_API_TOKEN=YOUR_DEPLOYGATE_API_TOKEN
 ./gradlew uploadDeployGateDebug
 ```
+
+In CI, store the real key in the CI provider's secrets (see the `ci-setup` skill) instead of writing it in a file.
 
 ## Step 4: Build Verification
 

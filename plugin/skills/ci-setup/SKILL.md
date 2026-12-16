@@ -52,23 +52,31 @@ Replace `{PROJECT_NAME}` with the project name obtained from `get_user_info`.
 
 ### GitHub Actions
 
-Add repository secrets (Settings → Secrets and variables → Actions):
+Ask the user to add repository secrets (Settings → Secrets and variables → Actions) and note the names they choose. Suggested names:
 
 - `DEPLOYGATE_API_TOKEN`: project API key (from the URL above)
 - `DEPLOYGATE_OWNER_NAME`: DeployGate project name
+
+Never ask the user to paste the key into the conversation, and never write a real key into any file.
 
 **For iOS projects**, also configure code signing — read `references/ios-code-signing.md` to decide between fastlane match (preferred if a `Matchfile` exists or fastlane is already set up) and manual certificate + App Store Connect API key.
 
 ### Bitrise
 
-Add environment variables in Bitrise (App Settings → Env Vars or Secrets):
-- `DEPLOYGATE_API_TOKEN` (project API key) and `DEPLOYGATE_OWNER_NAME`
+Ask the user to add Bitrise Secrets (App Settings → Secrets) for the project API key and the project name, and note the names they choose (suggested: the same names as for GitHub Actions).
 
 ### Other CI
 
-Add the same environment variables in the CI service's settings.
+Ask the user to add the same values as secret environment variables in the CI service's settings, and note the names they choose.
 
 ## Step 3: Generate Workflow
+
+**Placeholders.** The templates and snippets in `references/` use fake `YOUR_…` placeholders (for example `YOUR_DEPLOYGATE_API_TOKEN`, `YOUR_DEPLOYGATE_OWNER_NAME`, and for iOS `YOUR_KEYCHAIN_PASSWORD`, `YOUR_ASC_KEY_ID`) in place of every secret. When writing a workflow into the user's repository, replace each placeholder with a reference to the secret the user created in Step 2:
+
+- GitHub Actions: the expression `${{ secrets.<NAME> }}`, with `<NAME>` the repository secret's name
+- Bitrise, CircleCI, Codemagic: a `$` followed by the secret environment variable's name
+
+If you don't know which secret holds a value, ask the user for its name. Don't leave any `YOUR_…` placeholder in the written file, and never substitute a real value.
 
 ### GitHub Actions
 
@@ -81,7 +89,7 @@ Add the same environment variables in the CI service's settings.
 - name: Build and Upload
   run: ./gradlew uploadDeployGateDebug
   env:
-    DEPLOYGATE_API_TOKEN: ${{ secrets.DEPLOYGATE_API_TOKEN }}
+    DEPLOYGATE_API_TOKEN: YOUR_DEPLOYGATE_API_TOKEN  # replace with the secret reference
 ```
 
 ### Bitrise
