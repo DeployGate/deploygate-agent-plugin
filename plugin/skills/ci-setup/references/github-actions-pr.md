@@ -69,10 +69,15 @@ jobs:
               issue_number: context.issue.number,
             });
 
+            // Only this workflow's own comment counts. It is posted with the default
+            // GITHUB_TOKEN, so its author is github-actions[bot]; if you give the
+            // comment step a different github-token, put that identity's login here.
+            const markerAuthor = 'github-actions[bot]';
             for (const comment of comments.data) {
-              // Matches the current distribution_key marker and the marker earlier
-              // versions of this workflow wrote; both hold the distribution page key.
-              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=(\S+) -->/);
+              if (comment.user?.login !== markerAuthor) continue;
+              // Reads the current distribution_key marker and the one earlier versions
+              // of this workflow wrote; both hold the distribution page key.
+              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=([A-Za-z0-9]+) -->/);
               if (match) {
                 core.setOutput('distribution_key', match[1]);
                 core.setOutput('comment_id', comment.id);
@@ -272,10 +277,15 @@ jobs:
               issue_number: context.issue.number,
             });
 
+            // Only this workflow's own comment counts. It is posted with the default
+            // GITHUB_TOKEN, so its author is github-actions[bot]; if you give the
+            // comment step a different github-token, put that identity's login here.
+            const markerAuthor = 'github-actions[bot]';
             for (const comment of comments.data) {
-              // Matches the current distribution_key marker and the marker earlier
-              // versions of this workflow wrote; both hold the distribution page key.
-              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=(\S+) -->/);
+              if (comment.user?.login !== markerAuthor) continue;
+              // Reads the current distribution_key marker and the one earlier versions
+              // of this workflow wrote; both hold the distribution page key.
+              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=([A-Za-z0-9]+) -->/);
               if (match) {
                 core.setOutput('distribution_key', match[1]);
                 core.info(`Found distribution key: ${match[1]}`);

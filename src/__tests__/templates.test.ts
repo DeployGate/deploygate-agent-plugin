@@ -123,32 +123,103 @@ describe("PR workflow comment marker (template and ci-setup reference)", () => {
     "plugin/skills/ci-setup/references/github-actions-pr.md",
   ];
 
-  function markerReaders(raw: string): RegExp[] {
-    return [...raw.matchAll(/comment\.body\?\.match\(\/(.+?)\/\);/g)].map(
-      (m) => new RegExp(m[1]),
-    );
+  type Step = { name?: string; with?: { script?: string } };
+
+  // The workflow YAML: the template itself, or the fenced block in the reference.
+  function workflowYaml(file: string): string {
+    const raw = loadRaw(file);
+    if (file.endsWith(".yml")) return raw;
+    const block = raw.match(/```yaml\n([\s\S]*?)```/);
+    if (!block) throw new Error(`no yaml block in ${file}`);
+    return block[1];
+  }
+
+  // The scripts of the deploy and cleanup steps that look up the PR comment marker.
+  function markerScripts(file: string): string[] {
+    const wf = parse(workflowYaml(file)) as { jobs: Record<string, { steps: Step[] }> };
+    return Object.values(wf.jobs)
+      .flatMap((job) => job.steps)
+      .map((step) => step.with?.script ?? "")
+      .filter((script) => script.includes("listComments"));
+  }
+
+  const bot = { login: "github-actions[bot]", type: "Bot" };
+  const person = { login: "octocat", type: "User" };
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+
+  // Runs a step script the way actions/github-script does, against the given comments.
+  async function select(
+    script: string,
+    comments: { id: number; user: { login: string; type: string }; body: string }[],
+  ): Promise<Record<string, unknown>> {
+    const outputs: Record<string, unknown> = {};
+    const github = { rest: { issues: { listComments: async () => ({ data: comments }) } } };
+    const context = { repo: { owner: "o", repo: "r" }, issue: { number: 1 } };
+    const core = {
+      setOutput: (k: string, v: unknown) => {
+        outputs[k] = v;
+      },
+      info: () => {},
+      warning: () => {},
+    };
+    await new AsyncFunction("github", "context", "core", script)(github, context, core);
+    return outputs;
   }
 
   for (const file of files) {
     describe(file, () => {
       const raw = loadRaw(file);
-      const readers = markerReaders(raw);
+      const scripts = markerScripts(file);
 
       it("reads the marker in both the deploy and cleanup jobs", () => {
-        expect(readers).toHaveLength(2);
+        expect(scripts).toHaveLength(2);
       });
 
-      it("reads the current distribution_key marker", () => {
-        for (const re of readers) {
-          expect("<!-- deploygate:distribution_key=abc123 -->".match(re)?.[1]).toBe("abc123");
+      it("reads the current distribution_key marker from the workflow's comment", async () => {
+        for (const script of scripts) {
+          const out = await select(script, [
+            { id: 7, user: bot, body: "## DeployGate\n<!-- deploygate:distribution_key=abc123 -->" },
+          ]);
+          expect(out.distribution_key).toBe("abc123");
         }
       });
 
-      it("still reads the marker older versions of the workflow wrote", () => {
+      it("still reads the marker older versions of the workflow wrote", async () => {
         // Built here so the plugin files never carry this name themselves.
-        const legacy = "<!-- deploygate:access_key=abc123 -->";
-        for (const re of readers) {
-          expect(legacy.match(re)?.[1]).toBe("abc123");
+        const legacy = `<!-- deploygate:${["access", "key"].join("_")}=abc123 -->`;
+        for (const script of scripts) {
+          const out = await select(script, [{ id: 7, user: bot, body: legacy }]);
+          expect(out.distribution_key).toBe("abc123");
+        }
+      });
+
+      it("ignores markers in comments the workflow did not write", async () => {
+        for (const script of scripts) {
+          const out = await select(script, [
+            { id: 5, user: person, body: "<!-- deploygate:cache_key=deadbeef -->" },
+            { id: 6, user: person, body: "<!-- deploygate:distribution_key=forged -->" },
+            { id: 7, user: bot, body: "<!-- deploygate:distribution_key=abc123 -->" },
+          ]);
+          expect(out.distribution_key).toBe("abc123");
+          if ("comment_id" in out) expect(out.comment_id).toBe(7);
+        }
+      });
+
+      it("finds nothing when only other authors left a marker", async () => {
+        for (const script of scripts) {
+          const out = await select(script, [
+            { id: 5, user: person, body: "<!-- deploygate:cache_key=deadbeef -->" },
+          ]);
+          expect(out).toEqual({});
+        }
+      });
+
+      it("accepts only a key-shaped value", async () => {
+        for (const script of scripts) {
+          const out = await select(script, [
+            { id: 7, user: bot, body: "<!-- deploygate:distribution_key=../../x -->" },
+          ]);
+          expect(out).toEqual({});
         }
       });
 
@@ -162,8 +233,8 @@ describe("PR workflow comment marker (template and ci-setup reference)", () => {
     });
   }
 
-  it("template and reference read the marker the same way", () => {
-    const [template, reference] = files.map((f) => markerReaders(loadRaw(f)).map(String));
+  it("template and reference select the comment the same way", () => {
+    const [template, reference] = files.map(markerScripts);
     expect(reference).toEqual(template);
   });
 });
