@@ -70,7 +70,9 @@ jobs:
             });
 
             for (const comment of comments.data) {
-              const match = comment.body?.match(/<!-- deploygate:distribution_key=(\S+) -->/);
+              // Matches the current distribution_key marker and the marker earlier
+              // versions of this workflow wrote; both hold the distribution page key.
+              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=(\S+) -->/);
               if (match) {
                 core.setOutput('distribution_key', match[1]);
                 core.setOutput('comment_id', comment.id);
@@ -271,7 +273,9 @@ jobs:
             });
 
             for (const comment of comments.data) {
-              const match = comment.body?.match(/<!-- deploygate:distribution_key=(\S+) -->/);
+              // Matches the current distribution_key marker and the marker earlier
+              // versions of this workflow wrote; both hold the distribution page key.
+              const match = comment.body?.match(/<!-- deploygate:[a-z]+_key=(\S+) -->/);
               if (match) {
                 core.setOutput('distribution_key', match[1]);
                 core.info(`Found distribution key: ${match[1]}`);

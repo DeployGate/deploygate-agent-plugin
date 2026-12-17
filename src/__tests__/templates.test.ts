@@ -116,3 +116,54 @@ describe("CI samples use credential placeholders", () => {
     });
   }
 });
+
+describe("PR workflow comment marker (template and ci-setup reference)", () => {
+  const files = [
+    "plugin/templates/deploygate-pr.yml",
+    "plugin/skills/ci-setup/references/github-actions-pr.md",
+  ];
+
+  function markerReaders(raw: string): RegExp[] {
+    return [...raw.matchAll(/comment\.body\?\.match\(\/(.+?)\/\);/g)].map(
+      (m) => new RegExp(m[1]),
+    );
+  }
+
+  for (const file of files) {
+    describe(file, () => {
+      const raw = loadRaw(file);
+      const readers = markerReaders(raw);
+
+      it("reads the marker in both the deploy and cleanup jobs", () => {
+        expect(readers).toHaveLength(2);
+      });
+
+      it("reads the current distribution_key marker", () => {
+        for (const re of readers) {
+          expect("<!-- deploygate:distribution_key=abc123 -->".match(re)?.[1]).toBe("abc123");
+        }
+      });
+
+      it("still reads the marker older versions of the workflow wrote", () => {
+        // Built here so the plugin files never carry this name themselves.
+        const legacy = "<!-- deploygate:access_key=abc123 -->";
+        for (const re of readers) {
+          expect(legacy.match(re)?.[1]).toBe("abc123");
+        }
+      });
+
+      it("writes only the distribution_key marker", () => {
+        expect(raw).toContain("`<!-- deploygate:distribution_key=${distKey} -->`");
+      });
+
+      it("never names access_key or accessKey", () => {
+        expect(raw).not.toMatch(/access_?key/i);
+      });
+    });
+  }
+
+  it("template and reference read the marker the same way", () => {
+    const [template, reference] = files.map((f) => markerReaders(loadRaw(f)).map(String));
+    expect(reference).toEqual(template);
+  });
+});
